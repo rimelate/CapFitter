@@ -103,6 +103,7 @@ namespace RimeRime.CapFitter.Editor
             DrawTargetCard();
             DrawSizeCard();
             DrawToggleMenuCard();
+            DrawPhysBoneCard();
             DrawDiagnostics();
 
             serializedObject.ApplyModifiedProperties();
@@ -518,6 +519,29 @@ namespace RimeRime.CapFitter.Editor
                 }
                 EditorGUILayout.LabelField("帽子の初期表示とメニューの初期値も、使用するツール側で合わせてください。", _hintStyle);
                 DrawEditPreviewControls();
+            }
+
+            EndCard();
+        }
+
+        private void DrawPhysBoneCard()
+        {
+            BeginCard("4. PhysBone（試験的）");
+
+            SerializedProperty split = serializedObject.FindProperty(nameof(RimeRimeCapFitter.splitPhysBones));
+            split.boolValue = EditorGUILayout.ToggleLeft("帽子の底面でPhysBoneを分割する", split.boolValue);
+            EditorGUILayout.LabelField(
+                "帽子をかぶっているときは、帽子の中の髪を固定し、底面より下の髪だけを揺らします。帽子を外しているときは、ツールを使っていないときと同じ揺れ方です。",
+                _hintStyle);
+
+            if (split.boolValue && Builder.EffectiveMenuMode == CapFitterMenuMode.Custom)
+            {
+                EditorGUILayout.HelpBox("「自分でメニューを組む」では分割しません。「デフォルトで表示」か「MAでメニュー作成」を選んでください。", MessageType.Warning);
+            }
+
+            if (split.boolValue)
+            {
+                EditorGUILayout.LabelField("揺れはビルド後（Play・アップロード）に反映されます。", _hintStyle);
             }
 
             EndCard();

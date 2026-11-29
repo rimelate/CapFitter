@@ -1,11 +1,11 @@
 {
   "name": "io.github.rimelate.capfitter",
   "displayName": "CapFitter / HoodieFitter",
-  "version": "1.3.4",
+  "version": "1.4.0-beta.1",
   "unity": "2022.3",
   "description": "帽子やフードを着用した際の髪の毛の貫通を直せるNDMFプラグインです。",
   "author": { "name": "rimelate", "email": "235019602+rimelate@users.noreply.github.com", "url": "https://github.com/rimelate" },
-  "url": "https://github.com/rimelate/CapFitter/releases/download/v1.3.4/CapFitter_v1.3.4.zip",
+  "url": "https://github.com/rimelate/CapFitter/releases/download/v1.4.0-beta.1/CapFitter_v1.4.0-beta.1.zip",
   "documentationUrl": "https://github.com/rimelate/CapFitter#readme",
   "changelogUrl": "https://github.com/rimelate/CapFitter/blob/main/CHANGELOG.md",
   "licensesUrl": "https://github.com/rimelate/CapFitter/blob/main/LICENSE.md",

@@ -33,6 +33,7 @@ namespace RimeRime.CapFitter.Editor
                 TestPreview(root, hairA, hairB);
                 TestNamesAndDefaults(root);
                 TestMenuModes(root);
+                TestPhysBoneSplit(root, meshes);
                 Debug.Log($"CapFitter regression checks passed ({checks} checks).");
             }
             finally
@@ -440,6 +441,96 @@ namespace RimeRime.CapFitter.Editor
             UnityEngine.Object.DestroyImmediate(builder.generatedToggleObject);
             builder.menuMode = CapFitterMenuMode.ModularAvatar;
             Check(builder.InitialFitWeight == 100f, "an ungenerated MA menu keeps fitting enabled");
+        }
+
+        private static GameObject Bone(GameObject parent, string name, Vector3 worldPosition)
+        {
+            GameObject bone = Child(parent, name);
+            bone.transform.position = worldPosition;
+            return bone;
+        }
+
+        private static void TestPhysBoneSplit(GameObject root, List<Mesh> meshes)
+        {
+            // 円柱は原点中心・高さ0.4（底面 y=-0.2）・半径0.08。
+            GameObject avatar = Child(root, "PhysBoneAvatar");
+            var builder = MakeBuilder(avatar, "PhysBoneCap");
+
+            GameObject hairRoot = Bone(avatar, "HairRoot", new Vector3(0, .1f, 0));
+            GameObject l1 = Bone(hairRoot, "L1", new Vector3(-.03f, 0, 0));
+            GameObject l2 = Bone(l1, "L2", new Vector3(-.04f, -.15f, 0));
+            GameObject l3 = Bone(l2, "L3", new Vector3(-.05f, -.3f, 0));
+            GameObject l4 = Bone(l3, "L4", new Vector3(-.05f, -.45f, 0));
+            GameObject r1 = Bone(hairRoot, "R1", new Vector3(.03f, 0, 0));
+            GameObject r2 = Bone(r1, "R2", new Vector3(.04f, -.25f, 0));
+            GameObject m1 = Bone(hairRoot, "M1", new Vector3(0, -.1f, .02f));
+            GameObject ma = Bone(m1, "Ma", new Vector3(-.01f, -.3f, 0));
+            GameObject mb = Bone(m1, "Mb", new Vector3(.01f, -.3f, 0));
+            GameObject mc = Bone(m1, "Mc", new Vector3(0, -.12f, .03f));
+            GameObject hairRoot2 = Bone(avatar, "HairRoot2", new Vector3(.02f, .1f, .02f));
+            GameObject s1 = Bone(hairRoot2, "S1", new Vector3(.02f, -.3f, 0));
+            GameObject ear = Bone(avatar, "Ear", new Vector3(.05f, 0, 0));
+            Bone(ear, "EarTip", new Vector3(.05f, -.3f, 0));
+            GameObject lower = Bone(avatar, "Lower", new Vector3(0, -.5f, 0));
+            Bone(lower, "LowerTip", new Vector3(0, -.6f, 0));
+
+            Transform[] weighted = { l2.transform, l3.transform, l4.transform, r2.transform, ma.transform, mb.transform, s1.transform, lower.transform };
+            GameObject hair = Child(avatar, "SplitHair");
+            var renderer = hair.AddComponent<SkinnedMeshRenderer>();
+            var mesh = new Mesh { name = "SplitHair", hideFlags = HideFlags.HideAndDontSave };
+            meshes.Add(mesh);
+            mesh.vertices = weighted.Select(t => t.position).ToArray();
+            mesh.bindposes = weighted.Select(t => t.worldToLocalMatrix * hair.transform.localToWorldMatrix).ToArray();
+            mesh.boneWeights = weighted.Select((_, i) => new BoneWeight { boneIndex0 = i, weight0 = 1 }).ToArray();
+            renderer.bones = weighted;
+            renderer.sharedMesh = mesh;
+            builder.targetRenderers.Add(renderer);
+
+            var pbA = hairRoot.AddComponent<VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone>();
+            pbA.pullCurve = AnimationCurve.Linear(0, 0, 1, 1);
+            GameObject shared = Child(avatar, "SharedPhysBones");
+            var pbB = shared.AddComponent<VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone>();
+            pbB.rootTransform = hairRoot2.transform;
+            var pbEar = shared.AddComponent<VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone>();
+            pbEar.rootTransform = ear.transform;
+            var pbLower = lower.AddComponent<VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone>();
+
+            List<PhysBoneSplitPlan> plans = CapFitterPhysBoneSplitter.Analyze(builder, new[] { renderer }, avatar.transform);
+            Check(plans.Count == 2, "only weighted physbones starting inside the hat are split");
+            PhysBoneSplitPlan planA = plans.Single(p => p.Source == pbA);
+            Check(planA.Groups.Count == 3, "each branch leaving the hat gets a hat-on physbone");
+            Check(new HashSet<Transform>(planA.Groups.SelectMany(g => g.Starts)).SetEquals(new[] { l3.transform, r2.transform, ma.transform, mb.transform }),
+                "split starts at the first joint below the hat");
+            PhysBoneSplitGroup grouped = planA.Groups.Single(g => g.Starts.Count == 2);
+            Check(grouped.Root == m1.transform && grouped.ForceIgnoreRoot && grouped.Ignore.Contains(mc.transform),
+                "sibling branches share one physbone with a fixed root");
+            Check(planA.Groups.Single(g => g.Root == l3.transform).NormalizedStart > .3f, "curve start follows the chain length");
+
+            var claimed = new HashSet<VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone>();
+            List<FitterToggleBinding> bindings = CapFitterPhysBoneSplitter.Apply(builder, avatar.transform, plans, false, claimed);
+            Transform holder = avatar.transform.Find("CapFitter_PhysBone_PhysBoneCap");
+            Check(holder != null && !holder.gameObject.activeSelf, "hat-on physbones start disabled while the hat is off");
+            var copies = holder.GetComponentsInChildren<VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone>(true);
+            Check(copies.Length == 4, "hat-on physbones are created");
+            var groupedCopy = copies.Single(c => c.rootTransform == m1.transform);
+            Check(groupedCopy.multiChildType == VRC.Dynamics.VRCPhysBoneBase.MultiChildType.Ignore, "grouped root is not simulated");
+            var l3Copy = copies.Single(c => c.rootTransform == l3.transform);
+            Check(Mathf.Abs(l3Copy.pullCurve.Evaluate(0f) - planA.Groups.Single(g => g.Root == l3.transform).NormalizedStart) < .01f,
+                "curves continue from the split position");
+            Check(pbA != null && pbA.enabled && pbA.rootTransform == null, "original physbone is unchanged while the hat is off");
+            Check(new SerializedObject(pbA).FindProperty("resetWhenDisabled").boolValue, "hat-on resets bones inside the hat");
+            Check(pbB == null && pbEar != null && pbEar.rootTransform == ear.transform, "shared physbone is moved, others stay");
+            Check(bindings.Count == 3 &&
+                  bindings.Any(b => b.Target == hairRoot.transform && b.Type == typeof(VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone) && b.OnValue == 0f && b.OffValue == 1f) &&
+                  bindings.Count(b => b.Type == typeof(GameObject)) == 2,
+                "toggle animation switches original and hat-on physbones");
+            Check(CapFitterPhysBoneSplitter.Analyze(builder, new[] { renderer }, avatar.transform, claimed).Count == 0,
+                "another hat does not split the same physbone again");
+
+            AnimationCurve remapped = CapFitterPhysBoneSplitter.RemapCurve(AnimationCurve.Linear(0, 0, 1, 1), .5f);
+            Check(Mathf.Abs(remapped.Evaluate(0f) - .5f) < .01f && Mathf.Abs(remapped.Evaluate(.5f) - .75f) < .02f &&
+                  Mathf.Abs(remapped.Evaluate(1f) - 1f) < .01f, "curve remap stretches the lower part");
+            UnityEngine.Object.DestroyImmediate(avatar);
         }
 
         private static void Check(bool passed, string name)

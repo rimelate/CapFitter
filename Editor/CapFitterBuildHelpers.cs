@@ -1620,7 +1620,8 @@ namespace RimeRime.CapFitter.Editor
             string parameterName,
             bool defaultOn,
             IEnumerable<SkinnedMeshRenderer> renderers,
-            BuildContext context)
+            BuildContext context,
+            IReadOnlyList<FitterToggleBinding> extraBindings = null)
         {
             if (builder == null || context == null) return;
 
@@ -1668,6 +1669,7 @@ namespace RimeRime.CapFitter.Editor
                 100f,
                 builder.gameObject,
                 true);
+            AddToggleBindings(offClip, onClip, avatarRoot, extraBindings);
             AnimatorController controller = BuildController(
                 blendShapeName,
                 resolvedParameterName,
@@ -1690,6 +1692,23 @@ namespace RimeRime.CapFitter.Editor
             mergeAnimator.mergeAnimatorMode = MergeAnimatorMode.Append;
         }
 
+
+        private static void AddToggleBindings(
+            AnimationClip offClip,
+            AnimationClip onClip,
+            Transform avatarRoot,
+            IReadOnlyList<FitterToggleBinding> bindings)
+        {
+            if (bindings == null) return;
+            foreach (FitterToggleBinding binding in bindings)
+            {
+                if (binding.Target == null) continue;
+                string path = AnimationUtility.CalculateTransformPath(binding.Target, avatarRoot);
+                EditorCurveBinding curveBinding = EditorCurveBinding.FloatCurve(path, binding.Type, binding.Property);
+                AnimationUtility.SetEditorCurve(offClip, curveBinding, AnimationCurve.Constant(0f, 0f, binding.OffValue));
+                AnimationUtility.SetEditorCurve(onClip, curveBinding, AnimationCurve.Constant(0f, 0f, binding.OnValue));
+            }
+        }
 
         internal static AnimatorController BuildController(
             string blendShapeName,
@@ -2020,7 +2039,7 @@ namespace RimeRime.CapFitter.Editor
                 generatedMeshes[i] = null;
             }
         }
-        private static Transform FindAvatarRoot(Transform source)
+        internal static Transform FindAvatarRoot(Transform source)
         {
             if (source == null) return null;
 

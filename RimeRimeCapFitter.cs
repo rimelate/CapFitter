@@ -69,6 +69,8 @@ namespace RimeRime.CapFitter
         [HideInInspector] public RuntimeAnimatorController generatedController;
         [HideInInspector] public GameObject generatedToggleObject;
         [HideInInspector] public string outputDirectory;
+        // 帽子オン時だけ、帽子の中のPhysBoneを固定し底面より下から揺らす（帽子オフ時は元のまま）
+        [HideInInspector] public bool splitPhysBones;
 
         public void EnsureCurveData()
         {

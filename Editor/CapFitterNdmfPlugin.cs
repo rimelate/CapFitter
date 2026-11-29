@@ -34,6 +34,7 @@ namespace RimeRime.CapFitter.Editor
                 .GetActiveBuildersInPriorityOrder(context.AvatarRootObject)
                 .ToList();
             var claimedRenderers = new HashSet<SkinnedMeshRenderer>();
+            var claimedPhysBones = new HashSet<VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone>();
 
             foreach (RimeRimeCapFitter builder in builders)
             {
@@ -46,7 +47,7 @@ namespace RimeRime.CapFitter.Editor
             {
                 try
                 {
-                    ProcessOne(builder, context, claimedRenderers, fitterShapes);
+                    ProcessOne(builder, context, claimedRenderers, claimedPhysBones, fitterShapes);
                 }
                 catch (System.Exception ex)
                 {
@@ -61,6 +62,7 @@ namespace RimeRime.CapFitter.Editor
             RimeRimeCapFitter builder,
             BuildContext context,
             HashSet<SkinnedMeshRenderer> claimedRenderers,
+            HashSet<VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone> claimedPhysBones,
             string[] fitterShapes)
         {
             builder.EnsureCurveData();
@@ -124,6 +126,22 @@ namespace RimeRime.CapFitter.Editor
                 }
             }
 
+            List<FitterToggleBinding> physBoneBindings = null;
+            if (builder.splitPhysBones)
+            {
+                if (builder.EffectiveMenuMode == CapFitterMenuMode.Custom)
+                {
+                    Debug.LogWarning($"[rimerime capfitter] {builder.gameObject.name}: 「自分でメニューを組む」ではPhysBoneの分割を行いません。", builder);
+                }
+                else
+                {
+                    List<PhysBoneSplitPlan> plans = CapFitterPhysBoneSplitter.Analyze(
+                        builder, validRenderers, context.AvatarRootTransform, claimedPhysBones);
+                    physBoneBindings = CapFitterPhysBoneSplitter.Apply(
+                        builder, context.AvatarRootTransform, plans, builder.InitialFitWeight > 0f, claimedPhysBones);
+                }
+            }
+
             if (builder.EffectiveMenuMode == CapFitterMenuMode.ModularAvatar)
                 RimeRimeCapFitterBuildHelpers.RebuildToggleAnimatorForBuild(
                 builder,
@@ -131,7 +149,8 @@ namespace RimeRime.CapFitter.Editor
                 builder.parameterName,
                 builder.toggleDefaultOn,
                 validRenderers,
-                context);
+                context,
+                physBoneBindings);
 
 
             Object.DestroyImmediate(builder);
