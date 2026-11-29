@@ -6,6 +6,46 @@
   "packages": {
     "io.github.rimelate.capfitter": {
       "versions": {
+        "1.4.0-beta.1": {
+          "name": "io.github.rimelate.capfitter",
+          "displayName": "CapFitter / HoodieFitter",
+          "version": "1.4.0-beta.1",
+          "unity": "2022.3",
+          "description": "帽子やフードを着用した際の髪の毛の貫通を直せるNDMFプラグインです。",
+          "author": {
+            "name": "rimelate",
+            "email": "235019602+rimelate@users.noreply.github.com",
+            "url": "https://github.com/rimelate"
+          },
+          "url": "https://github.com/rimelate/CapFitter/releases/download/v1.4.0-beta.1/CapFitter_v1.4.0-beta.1.zip",
+          "documentationUrl": "https://github.com/rimelate/CapFitter#readme",
+          "changelogUrl": "https://github.com/rimelate/CapFitter/blob/main/CHANGELOG.md",
+          "licensesUrl": "https://github.com/rimelate/CapFitter/blob/main/LICENSE.md",
+          "license": "UNLICENSED",
+          "keywords": [
+            "VRChat",
+            "NDMF",
+            "Modular Avatar",
+            "hat",
+            "hair"
+          ],
+          "vpmDependencies": {
+            "com.vrchat.avatars": ">=3.10.0",
+            "nadena.dev.ndmf": ">=1.11.0 <2.0.0-a",
+            "nadena.dev.modular-avatar": ">=1.16.0 <2.0.0-a"
+          },
+          "legacyFolders": {
+            "Assets\\rimerime\\capfitter\\Editor": "33ddb5ad8171e634f850ee1de195e3d5"
+          },
+          "legacyFiles": {
+            "Assets\\rimerime\\capfitter\\RimeRime.CapFitter.asmdef": "9ee3d4788ca855246ae5f81329632238",
+            "Assets\\rimerime\\capfitter\\RimeRimeCapFitter.cs": "e2a1d0748808f2949a15f7efee7a017b",
+            "Assets\\rimerime\\capfitter\\RimeRimeFitterCommon.cs": "24c0a7862fdc4d60a4fa140fe5d0f510",
+            "Assets\\rimerime\\capfitter\\RimeRimeHoodieFitter.cs": "73949f6ea4e64fd4aa7f98d5dfcf8219",
+            "Assets\\rimerime\\capfitter\\CapFitter-Guide.md": "70ffa1a9fe9d43fab5d07207533711de"
+          },
+          "zipSHA256": "41f1a3d59113e368c683d7de7cb1e80025fe1faf260ec45525e1a11dee0fcf2f"
+        },
         "1.3.4": {
           "name": "io.github.rimelate.capfitter",
           "displayName": "CapFitter / HoodieFitter",
