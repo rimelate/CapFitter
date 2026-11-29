@@ -1,0 +1,21 @@
+{
+    "name": "RimeRimeCapFitter.Editor",
+    "rootNamespace": "RimeRime.CapFitter.Editor",
+    "references": [
+        "RimeRimeCapFitter",
+        "nadena.dev.ndmf",
+        "nadena.dev.modular-avatar.core",
+        "nadena.dev.modular-avatar.core.editor",
+        "VRC.SDK3A"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

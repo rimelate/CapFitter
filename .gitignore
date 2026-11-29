@@ -1,0 +1,8 @@
+# Generated assets and local settings are never distributed.
+/Generated/
+/Generated.meta
+/dist~/
+/.claude/
+__pycache__/
+*.pyc
+/.DS_Store

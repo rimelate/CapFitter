@@ -1,0 +1,80 @@
+name: Publish VPM release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing published release tag (for example v1.3.4)"
+        required: true
+        type: string
+      rebuild:
+        description: "Replace the existing tag and ZIP with this branch (same package version)"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: capfitter-vpm-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.rebuild && github.sha || github.event.release.tag_name || inputs.tag }}
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate release and build audited package
+        run: |
+          gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,tagName > "$RUNNER_TEMP/release.json"
+          python -c 'import json,os; r=json.load(open(os.environ["RUNNER_TEMP"]+"/release.json")); assert not r["isDraft"]; assert r["isPrerelease"] == ("-" in r["tagName"]), "Prerelease flag must match tag"'
+          python -m unittest discover -s Scripts~ -p 'test_*.py'
+          python Scripts~/release.py build --tag "$RELEASE_TAG" --output "$RUNNER_TEMP/package"
+      - name: Keep package audit in workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-audit
+          path: ${{ runner.temp }}/package/package-audit.json
+      - name: Update tag for an explicitly requested rebuild
+        if: github.event_name == 'workflow_dispatch' && inputs.rebuild
+        run: gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" -F force=true
+      - name: Attach VPM ZIP
+        run: gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/package/"*.zip --clobber
+      - name: Generate listing
+        run: python Scripts~/release.py listing --output "$RUNNER_TEMP/listing"
+      - name: Publish VPM branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin vpm; then
+            git fetch origin vpm
+            git worktree add "$RUNNER_TEMP/vpm" -B vpm FETCH_HEAD
+          else
+            git worktree add --detach "$RUNNER_TEMP/vpm"
+            git -C "$RUNNER_TEMP/vpm" checkout --orphan vpm
+            git -C "$RUNNER_TEMP/vpm" rm -rf .
+          fi
+          cp "$RUNNER_TEMP/listing/index.json" "$RUNNER_TEMP/vpm/index.json"
+          git -C "$RUNNER_TEMP/vpm" add index.json
+          if ! git -C "$RUNNER_TEMP/vpm" diff --cached --quiet; then
+            git -C "$RUNNER_TEMP/vpm" commit -m "Update CapFitter VPM listing"
+            git -C "$RUNNER_TEMP/vpm" push origin HEAD:refs/heads/vpm
+          fi
+      - name: Update shared listing (rimelate/vpm-repos)
+        env:
+          LISTING_TOKEN: ${{ secrets.LISTING_TOKEN }}
+        shell: bash
+        run: |
+          if [ -z "$LISTING_TOKEN" ]; then
+            echo "LISTING_TOKEN is not set. vpm-repos updates on its hourly schedule."
+            exit 0
+          fi
+          GH_TOKEN="$LISTING_TOKEN" gh workflow run deploy.yml -R rimelate/vpm-repos
